@@ -7,8 +7,11 @@ import { TrendingWidget } from "@/components/TrendingWidget";
 import { FiltersBar } from "@/components/FiltersBar";
 import { NewsletterWidget, SourcesWidget } from "@/components/Widgets";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RefreshCw, ChevronDown } from "lucide-react";
+import { RefreshCw, ChevronDown, Rss, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { newsAggregatorApi } from "@/lib/api/newsAggregator";
+import { Link } from "react-router-dom";
 import type { Article } from "@/components/ArticleCard";
 
 interface TrendingKeyword {
@@ -25,10 +28,12 @@ interface NewsSource {
 }
 
 const Index = () => {
+  const { toast } = useToast();
   const [articles, setArticles] = useState<Article[]>([]);
   const [trendingKeywords, setTrendingKeywords] = useState<TrendingKeyword[]>([]);
   const [sources, setSources] = useState<NewsSource[]>([]);
   const [loading, setLoading] = useState(true);
+  const [aggregating, setAggregating] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
   const [activeRegion, setActiveRegion] = useState("all");
   const [sortBy, setSortBy] = useState("recent");
@@ -86,6 +91,29 @@ const Index = () => {
       .eq("is_active", true)
       .limit(8);
     if (data) setSources(data);
+  };
+
+
+  const handleAggregate = async () => {
+    setAggregating(true);
+    toast({ title: "Agrégation lancée", description: "Recherche des dernières actualités en cours…" });
+    try {
+      const result = await newsAggregatorApi.triggerAggregation({ maxArticles: 30 });
+      if (result.success) {
+        toast({
+          title: "Actualités mises à jour",
+          description: `${result.articlesInserted} nouveaux articles récupérés depuis le Web.`,
+        });
+        fetchArticles();
+        fetchTrending();
+        fetchSources();
+      } else {
+        toast({ title: "Erreur", description: result.error || "Échec de l'agrégation", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Erreur", description: "Impossible de contacter le service d'agrégation", variant: "destructive" });
+    }
+    setAggregating(false);
   };
 
   const featuredArticles = articles.filter((a) => a.is_featured);
@@ -154,11 +182,24 @@ const Index = () => {
 
             {/* Grille d'articles */}
             <section>
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-1 h-6 bg-accent-red rounded-full" />
-                <h2 className="text-lg font-bold uppercase tracking-wide">
-                  {searchQuery ? `Résultats pour "${searchQuery}"` : "Dernières actualités"}
-                </h2>
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-1 h-6 bg-accent-red rounded-full" />
+                  <h2 className="text-lg font-bold uppercase tracking-wide">
+                    {searchQuery ? `Résultats pour "${searchQuery}"` : "Dernières actualités"}
+                  </h2>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAggregate}
+                  disabled={aggregating}
+                  className="gap-2 shrink-0"
+                >
+                  {aggregating
+                    ? <><Loader2 className="w-4 h-4 animate-spin" />Agrégation…</>
+                    : <><Rss className="w-4 h-4" />Actualiser</>}
+                </Button>
               </div>
 
               {loading ? (
@@ -167,9 +208,14 @@ const Index = () => {
                 </div>
               ) : regularArticles.length === 0 ? (
                 <div className="text-center py-16 text-muted-foreground">
-                  <RefreshCw className="w-10 h-10 mx-auto mb-3 opacity-40" />
-                  <p className="font-medium">Aucun article trouvé</p>
-                  <p className="text-sm mt-1">Essayez de modifier vos filtres</p>
+                  <Rss className="w-10 h-10 mx-auto mb-3 opacity-40" />
+                  <p className="font-medium">Aucune actualité pour le moment</p>
+                  <p className="text-sm mt-1 mb-4">Cliquez sur "Actualiser" pour récupérer les dernières nouvelles depuis le Web</p>
+                  <Button onClick={handleAggregate} disabled={aggregating} className="gap-2">
+                    {aggregating
+                      ? <><Loader2 className="w-4 h-4 animate-spin" />Agrégation en cours…</>
+                      : <><Rss className="w-4 h-4" />Lancer l'agrégation</>}
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -214,7 +260,7 @@ const Index = () => {
                 <span className="text-accent-red">Actu</span>
               </h4>
               <p className="text-background/70 text-sm">
-                Plateforme d'agrégation d'actualités du Bénin et de l'Afrique de l'Ouest.
+                Agrégateur d'actualités du Bénin et de l'Afrique de l'Ouest. Toutes les informations proviennent de leurs sources originales.
               </p>
             </div>
             <div>
@@ -228,14 +274,14 @@ const Index = () => {
             <div>
               <h5 className="font-semibold mb-2 text-sm uppercase tracking-wide">À propos</h5>
               <div className="space-y-1 text-sm text-background/70">
-                <p className="hover:text-background cursor-pointer">Contact</p>
-                <p className="hover:text-background cursor-pointer">Politique de confidentialité</p>
-                <p className="hover:text-background cursor-pointer">Mentions légales</p>
+                <a href="mailto:contact@beninactu.com" className="block hover:text-background">Contact</a>
+                <Link to="/confidentialite" className="block hover:text-background">Politique de confidentialité</Link>
+                <Link to="/faq" className="block hover:text-background">FAQ</Link>
               </div>
             </div>
           </div>
           <div className="border-t border-background/20 pt-4 text-center text-xs text-background/50">
-            © 2025 BéninActu. Toutes les actualités sont agrégées depuis leurs sources originales.
+            © 2026 BéninActu. Toutes les actualités sont agrégées depuis leurs sources originales.
           </div>
         </div>
       </footer>
@@ -244,3 +290,4 @@ const Index = () => {
 };
 
 export default Index;
+
