@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "Article": {
+      "title": "Article",
+      "description": "Publicly readable news headline for Benin and West Africa.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "whyItMatters": { "type": "string", "maxLength": 300 },
+        "sourceName": { "type": "string", "maxLength": 100 },
+        "sourceUrl": { "type": "string", "maxLength": 600 },
+        "category": {
+          "type": "string",
+          "enum": ["politique", "economie", "sport", "societe", "culture", "international", "sante", "technologie"]
+        },
+        "region": {
+          "type": "string",
+          "enum": ["benin", "togo", "nigeria", "ghana", "cote-divoire", "senegal", "cedeao"]
+        },
+        "language": { "type": "string", "enum": ["fr", "en", "de", "es"] },
+        "readMinutes": { "type": "number" },
+        "imageKey": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "sourceName", "sourceUrl", "category", "region", "language", "readMinutes", "createdAt"]
+    },
+    "Briefing": {
+      "title": "Briefing",
+      "description": "Publicly readable daily AI news synthesis.",
+      "type": "object",
+      "properties": {
+        "headline": { "type": "string", "maxLength": 160 },
+        "overview": { "type": "string", "maxLength": 500 },
+        "keyPoints": { "type": "array" },
+        "citizenImpact": { "type": "string", "maxLength": 400 },
+        "regionalPulse": { "type": "string", "maxLength": 350 },
+        "language": { "type": "string", "enum": ["fr", "en", "de", "es"] },
+        "region": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["headline", "overview", "keyPoints", "citizenImpact", "regionalPulse", "language", "region", "createdAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Private newsletter subscription stored write-only in Firestore so subscriber emails are never exposed.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "name": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "enum": ["fr", "en", "de", "es"] },
+        "frequency": { "type": "string", "enum": ["daily", "weekly"] },
+        "regions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "language", "frequency", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Publicly readable news articles."
+    },
+    "/briefings/{briefId}": {
+      "schema": { "$ref": "#/entities/Briefing" },
+      "description": "Publicly readable AI executive briefings."
+    },
+    "/newsletter_subscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Create-only newsletter subscription collection with strict PII isolation."
+    }
+  }
+}

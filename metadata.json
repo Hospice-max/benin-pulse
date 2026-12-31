@@ -1,0 +1,7 @@
+{
+  "name": "BéninActu",
+  "description": "Agrégateur intelligent d'actualités du Bénin et de l'Afrique de l'Ouest avec résumés IA multilingues et radar régional.",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

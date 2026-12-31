@@ -1,0 +1,55 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function isValidLang(lang) {
+      return lang in ['fr', 'en', 'de', 'es'];
+    }
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 160 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$');
+    }
+
+    function isValidSubscriber(data) {
+      return data.keys().hasAll(['email', 'language', 'frequency', 'createdAt'])
+        && data.keys().hasOnly(['email', 'name', 'language', 'frequency', 'regions', 'createdAt'])
+        && isValidEmail(data.email)
+        && (!('name' in data) || (data.name is string && data.name.size() <= 80))
+        && isValidLang(data.language)
+        && data.frequency in ['daily', 'weekly']
+        && (!('regions' in data) || (data.regions is list && data.regions.size() <= 7 && (data.regions.size() == 0 || data.regions[0] is string)))
+        && data.createdAt is timestamp;
+    }
+
+    // Public read-only news collections (live news fetched via server API)
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if true;
+      allow create, update, delete: if false;
+    }
+
+    match /briefings/{briefId} {
+      allow get: if isValidId(briefId);
+      allow list: if true;
+      allow create, update, delete: if false;
+    }
+
+    // Newsletter subscribers — strictly create-only for full PII protection
+    match /newsletter_subscribers/{subscriberId} {
+      allow get, list, update, delete: if false;
+      allow create: if isValidId(subscriberId)
+        && isValidSubscriber(incoming())
+        && incoming().createdAt == request.time;
+    }
+  }
+}

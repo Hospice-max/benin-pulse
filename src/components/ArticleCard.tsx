@@ -1,232 +1,252 @@
-import { Clock, Eye, Share2, BookmarkPlus, ExternalLink } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { useNavigate } from "react-router-dom";
-
-export interface Article {
-  id: string;
-  title: string;
-  summary?: string;
-  content?: string;
-  image_url?: string;
-  source_name: string;
-  source_url: string;
-  category: string;
-  region: string;
-  tags?: string[];
-  published_at: string;
-  is_featured: boolean;
-  view_count: number;
-  share_count: number;
-}
-
-const categoryLabels: Record<string, string> = {
-  politique: "Politique",
-  economie: "Économie",
-  sport: "Sport",
-  societe: "Société",
-  culture: "Culture",
-  international: "International",
-  "sous-region": "Sous-région",
-  sante: "Santé",
-  technologie: "Technologie",
-};
-
-const categoryColors: Record<string, string> = {
-  politique: "bg-blue-600 text-white",
-  economie: "bg-amber-600 text-white",
-  sport: "bg-green-600 text-white",
-  societe: "bg-purple-600 text-white",
-  culture: "bg-pink-600 text-white",
-  international: "bg-red-600 text-white",
-  "sous-region": "bg-orange-600 text-white",
-  sante: "bg-teal-600 text-white",
-  technologie: "bg-indigo-600 text-white",
-};
-
-function timeAgo(dateStr: string): string {
-  const now = new Date();
-  const date = new Date(dateStr);
-  const diff = Math.floor((now.getTime() - date.getTime()) / 1000);
-  if (diff < 60) return "À l'instant";
-  if (diff < 3600) return `Il y a ${Math.floor(diff / 60)} min`;
-  if (diff < 86400) return `Il y a ${Math.floor(diff / 3600)} h`;
-  return `Il y a ${Math.floor(diff / 86400)} j`;
-}
+import { useState } from "react";
+import { Bookmark, BookmarkCheck, BookOpen, ExternalLink } from "lucide-react";
+import { useLanguage, categoryLabelsByLang, regionLabelsByLang } from "@/lib/i18n";
+import { editorialImages } from "@/lib/images";
+import type { LiveArticle } from "@/lib/newsService";
 
 interface ArticleCardProps {
-  article: Article;
-  variant?: "featured" | "standard" | "compact";
+  article: LiveArticle;
+  saved: boolean;
+  onToggleSave: (article: LiveArticle) => void;
+  onReadArticle: (article: LiveArticle) => void;
+  featured?: boolean;
 }
 
-export const ArticleCard = ({ article, variant = "standard" }: ArticleCardProps) => {
-  const navigate = useNavigate();
+export const ArticleCard = ({
+  article,
+  saved,
+  onToggleSave,
+  onReadArticle,
+  featured = false,
+}: ArticleCardProps) => {
+  const { lang, t } = useLanguage();
+  const [imgFailed, setImgFailed] = useState(false);
 
-  const handleClick = () => {
-    navigate(`/article/${article.id}`);
-  };
+  const catLabel = categoryLabelsByLang[lang][article.category] || article.category;
+  const regLabel = regionLabelsByLang[lang][article.region] || article.region;
+  const hasRealImage = Boolean(article.imageUrl && !imgFailed);
+  const imageSrc = hasRealImage ? article.imageUrl! : editorialImages.unavailable;
 
-  if (variant === "featured") {
-    return (
-      <div
-        className="article-card relative rounded-xl overflow-hidden cursor-pointer group h-80 sm:h-96"
-        onClick={handleClick}
-      >
-        {/* Image de fond */}
-        <img
-          src={article.image_url || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800"}
-          alt={article.title}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
-        {/* Gradient overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+  const formattedDate = article.publishedAt
+    ? (() => {
+        const d = new Date(article.publishedAt);
+        if (Number.isNaN(d.getTime())) return null;
+        return d.toLocaleDateString(
+          lang === "en" ? "en-GB" : lang === "de" ? "de-DE" : lang === "es" ? "es-ES" : "fr-FR",
+          { day: "numeric", month: "short" }
+        );
+      })()
+    : null;
 
-        {/* Content */}
-        <div className="absolute inset-0 flex flex-col justify-end p-5">
-          <div className="flex items-center gap-2 mb-2">
-            <span className={`text-xs font-bold px-2 py-0.5 rounded ${categoryColors[article.category] || "bg-primary text-white"}`}>
-              {categoryLabels[article.category] || article.category}
-            </span>
-            {article.is_featured && (
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-accent-gold text-black badge-featured">
-                ★ À la une
-              </span>
-            )}
-          </div>
-          <h2 className="text-white font-bold text-lg sm:text-xl leading-tight line-clamp-3 mb-2 group-hover:text-primary transition-colors">
-            {article.title}
-          </h2>
-          <div className="flex items-center justify-between text-white/75 text-xs">
-            <div className="flex items-center gap-3">
-              <span className="font-medium">{article.source_name}</span>
-              <span className="flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {timeAgo(article.published_at)}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <Eye className="w-3 h-3" />
-                {article.view_count.toLocaleString()}
-              </span>
-              <span className="flex items-center gap-1">
-                <Share2 className="w-3 h-3" />
-                {article.share_count}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (variant === "compact") {
-    return (
-      <div
-        className="flex gap-3 cursor-pointer group hover:bg-muted rounded-lg p-2 transition-colors"
-        onClick={handleClick}
-      >
-        {article.image_url && (
-          <img
-            src={article.image_url}
-            alt={article.title}
-            className="w-20 h-16 object-cover rounded-md shrink-0"
-            loading="lazy"
-          />
-        )}
-        <div className="flex-1 min-w-0">
-          <span className={`inline-block text-xs font-bold px-1.5 py-0.5 rounded mb-1 ${categoryColors[article.category] || "bg-primary text-white"}`}>
-            {categoryLabels[article.category] || article.category}
-          </span>
-          <h4 className="text-sm font-semibold line-clamp-2 group-hover:text-primary transition-colors leading-snug">
-            {article.title}
-          </h4>
-          <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
-            <span>{article.source_name}</span>
-            <span>·</span>
-            <span>{timeAgo(article.published_at)}</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Standard card
-  return (
+  const ImageBlock = (
     <div
-      className="article-card bg-card rounded-xl overflow-hidden cursor-pointer group border border-border"
-      onClick={handleClick}
+      className={`relative overflow-hidden bg-muted/40 ${
+        featured ? "h-72 lg:h-full w-full" : "aspect-[16/10] w-full"
+      }`}
     >
-      {/* Image */}
-      <div className="relative overflow-hidden h-44">
-        <img
-          src={article.image_url || "https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800"}
-          alt={article.title}
-          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-          loading="lazy"
-        />
-        <div className="absolute top-3 left-3">
-          <span className={`text-xs font-bold px-2 py-1 rounded ${categoryColors[article.category] || "bg-primary text-white"}`}>
-            {categoryLabels[article.category] || article.category}
-          </span>
-        </div>
-      </div>
+      <img
+        src={imageSrc}
+        alt={hasRealImage ? article.title : t.imageUnavailable}
+        referrerPolicy="no-referrer"
+        loading={featured ? "eager" : "lazy"}
+        onError={() => setImgFailed(true)}
+        className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+      />
+      {!hasRealImage && (
+        <span className="absolute bottom-3 left-3 text-[11px] font-medium text-stone-700 dark:text-stone-200 bg-white/80 dark:bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-md">
+          {t.imageUnavailable}
+        </span>
+      )}
+    </div>
+  );
 
-      {/* Content */}
-      <div className="p-4">
-        <h3 className="font-bold text-base leading-snug line-clamp-2 group-hover:text-primary transition-colors mb-2">
-          {article.title}
-        </h3>
-        {article.summary && (
-          <p className="text-muted-foreground text-sm line-clamp-2 mb-3">{article.summary}</p>
-        )}
-
-        {/* Tags */}
-        {article.tags && article.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1 mb-3">
-            {article.tags.slice(0, 2).map((tag) => (
-              <span key={tag} className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                #{tag}
+  if (featured) {
+    return (
+      <article
+        role="button"
+        tabIndex={0}
+        onClick={() => onReadArticle(article)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onReadArticle(article);
+          }
+        }}
+        className="glass-card-interactive group cursor-pointer rounded-3xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch"
+      >
+        <div className="lg:col-span-7">{ImageBlock}</div>
+        <div className="lg:col-span-5 p-6 sm:p-8 lg:p-10 flex flex-col justify-between gap-6">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mb-4">
+              {article.isCritical && (
+                <>
+                  <span className="font-semibold text-red-700 dark:text-red-400">
+                    {t.criticalSeverityLabel}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span className="font-medium text-primary">{catLabel}</span>
+              <span aria-hidden="true">·</span>
+              <span>{regLabel}</span>
+              {formattedDate && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="tabular-nums">{formattedDate}</span>
+                </>
+              )}
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {article.readMinutes} {t.minRead}
               </span>
-            ))}
-          </div>
-        )}
+            </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between text-xs text-muted-foreground border-t border-border pt-3">
-          <div className="flex items-center gap-2">
-            <span className="font-medium text-foreground">{article.source_name}</span>
-            <span>·</span>
-            <span className="flex items-center gap-1">
-              <Clock className="w-3 h-3" />
-              {timeAgo(article.published_at)}
+            <h3 className="font-display text-2xl sm:text-3xl xl:text-4xl font-semibold leading-[1.14] text-foreground group-hover:text-primary transition-colors mb-4">
+              {article.title}
+            </h3>
+
+            <p className="text-[15px] leading-relaxed text-muted-foreground mb-6">
+              {article.summary}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-border/60">
+            <span className="text-xs text-muted-foreground truncate">
+              {article.sourceName}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleSave(article);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium hover:bg-muted/70 transition-colors whitespace-nowrap shrink-0"
+              >
+                {saved ? (
+                  <>
+                    <BookmarkCheck className="w-4 h-4 text-primary" />
+                    <span>{t.savedArticle}</span>
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="w-4 h-4" />
+                    <span>{t.saveArticle}</span>
+                  </>
+                )}
+              </button>
+
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-medium text-primary-foreground whitespace-nowrap shrink-0">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>{t.readHere}</span>
+              </span>
+
+              <a
+                href={article.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                aria-label={t.readOriginal}
+                className="inline-flex items-center justify-center w-9 h-9 rounded-xl glass-panel-subtle text-primary hover:bg-muted/70 transition-colors shrink-0"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      role="button"
+      tabIndex={0}
+      onClick={() => onReadArticle(article)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onReadArticle(article);
+        }
+      }}
+      className="glass-card-interactive group cursor-pointer rounded-3xl overflow-hidden flex flex-col"
+    >
+      {ImageBlock}
+      <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground mb-3">
+            {article.isCritical && (
+              <>
+                <span className="font-semibold text-red-700 dark:text-red-400">
+                  {t.criticalSeverityLabel}
+                </span>
+                <span aria-hidden="true">·</span>
+              </>
+            )}
+            <span className="font-medium text-primary">{catLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{regLabel}</span>
+            {formattedDate && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{formattedDate}</span>
+              </>
+            )}
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              {article.readMinutes} {t.minRead}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+
+          <h3 className="font-display text-lg sm:text-xl font-semibold leading-snug text-foreground group-hover:text-primary transition-colors mb-2.5 line-clamp-2">
+            {article.title}
+          </h3>
+
+          <p className="text-sm leading-relaxed text-muted-foreground line-clamp-3">
+            {article.summary}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-4 border-t border-border/60">
+          <span className="text-xs text-muted-foreground truncate">
+            {article.sourceName}
+          </span>
+          <div className="flex items-center gap-1 shrink-0">
             <button
-              className="hover:text-primary transition-colors"
-              onClick={(e) => { e.stopPropagation(); }}
+              type="button"
+              aria-label={saved ? t.savedArticle : t.saveArticle}
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleSave(article);
+              }}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-xl hover:bg-muted/70 transition-colors"
             >
-              <BookmarkPlus className="w-4 h-4" />
+              {saved ? (
+                <BookmarkCheck className="w-4 h-4 text-primary" />
+              ) : (
+                <Bookmark className="w-4 h-4 text-muted-foreground" />
+              )}
             </button>
-            <button
-              className="hover:text-primary transition-colors"
-              onClick={(e) => { e.stopPropagation(); }}
+            <span
+              aria-label={t.readHere}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-medium"
             >
-              <Share2 className="w-4 h-4" />
-            </button>
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{t.readHere}</span>
+            </span>
             <a
-              href={article.source_url}
+              href={article.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-primary transition-colors"
               onClick={(e) => e.stopPropagation()}
+              aria-label={t.readOriginal}
+              className="inline-flex items-center justify-center w-8 h-8 rounded-xl hover:bg-muted/70 text-muted-foreground hover:text-primary transition-colors"
             >
-              <ExternalLink className="w-4 h-4" />
+              <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
